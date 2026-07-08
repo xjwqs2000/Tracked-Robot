@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XIAO 履带车接线图 V3.0 (精准追踪版)</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #1e1e1e; color: #fff; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        h2 { color: #4ecdc4; margin-top: 0; }
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; }
+        button { background-color: #007acc; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-size: 14px; transition: background 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        button:hover { background-color: #005f9e; }
+        button.action-btn { background-color: #e51400; font-weight: bold; }
+        
+        .canvas { position: relative; width: 900px; height: 580px; background-color: #262626; border-radius: 10px; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); border: 1px solid #444; }
+        
+        .node { position: absolute; background-color: #333; border: 1px solid #555; border-radius: 8px; padding: 15px; box-shadow: 0 6px 12px rgba(0,0,0,0.4); z-index: 10; }
+        .node-title { font-weight: bold; margin-bottom: 12px; text-align: center; border-bottom: 2px solid #555; padding-bottom: 8px; font-size: 15px; letter-spacing: 1px; }
+        .pin { font-family: "SF Mono", Consolas, monospace; font-size: 12px; margin: 6px 0; background: #1a1a1a; padding: 4px 8px; border-radius: 4px; text-align: center; height: 18px; line-height: 18px; position: relative; border: 1px solid #333; }
+        
+        /* 节点定位 (位置已拉开，方便看线) */
+        #xiao { top: 120px; left: 40px; width: 140px; }
+        #drv { top: 40px; left: 370px; width: 160px; }
+        #motorR { top: 220px; left: 700px; width: 130px; }
+        #motorL { top: 380px; left: 700px; width: 130px; }
+
+        /* SVG 连线层 */
+        svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .wire { fill: none; stroke-width: 3.5; stroke-linecap: round; transition: opacity 0.3s; }
+        
+        /* 状态类颜色 */
+        .wire.power { stroke: #ff4757; }
+        .wire.ground { stroke: #1e90ff; }
+        .wire.signal { stroke: #ffa502; }
+        .wire.motor { stroke: #2ed573; }
+
+        /* 虚线流动动画 */
+        @keyframes flowAnim { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+        .anim-flow { stroke-dasharray: 12 12; animation: flowAnim 0.6s linear infinite; }
+        .hidden { opacity: 0.08; }
+    </style>
+</head>
+<body>
+
+    <h2>⚡ 履带车动态接线系统 V3.0 ⚡</h2>
+
+    <div class="controls">
+        <button onclick="setMode('all')">👁️ 显示全部连线</button>
+        <button onclick="setMode('power')">🔋 高亮电源线路</button>
+        <button onclick="setMode('signal')">📡 高亮控制信号</button>
+        <button class="action-btn" onclick="drawAllWires()">🎯 手动校准连线</button>
+    </div>
+
+    <div class="canvas" id="canvasBase">
+        <svg id="wires">
+            <path id="w-5v" class="wire power"></path>
+            <path id="w-3v" class="wire power"></path>
+            <path id="w-gnd" class="wire ground"></path>
+            <path id="w-d0" class="wire signal"></path>
+            <path id="w-d1" class="wire signal"></path>
+            <path id="w-d2" class="wire signal"></path>
+            <path id="w-d3" class="wire signal"></path>
+            
+            <path id="w-out1" class="wire motor"></path>
+            <path id="w-out2" class="wire motor"></path>
+            <path id="w-out3" class="wire motor"></path>
+            <path id="w-out4" class="wire motor"></path>
+        </svg>
+
+        <div class="node" id="xiao">
+            <div class="node-title">XIAO ESP32-C3</div>
+            <div class="pin" id="p-xiao-5v" style="color:#ff4757;">5V</div>
+            <div class="pin" id="p-xiao-3v" style="color:#ff4757;">3V3</div>
+            <div class="pin" id="p-xiao-gnd" style="color:#1e90ff;">GND</div>
+            <div class="pin" id="p-xiao-d0" style="color:#ffa502;">D0 (IN1)</div>
+            <div class="pin" id="p-xiao-d1" style="color:#ffa502;">D1 (IN2)</div>
+            <div class="pin" id="p-xiao-d2" style="color:#ffa502;">D2 (IN3)</div>
+            <div class="pin" id="p-xiao-d3" style="color:#ffa502;">D3 (IN4)</div>
+        </div>
+
+        <div class="node" id="drv">
+            <div class="node-title">DRV8833 驱动板</div>
+            <div class="pin" id="p-drv-vm" style="color:#ff4757;">VM (动力5V)</div>
+            <div class="pin" id="p-drv-vcc" style="color:#ff4757;">VCC/EEP (3V3)</div>
+            <div class="pin" id="p-drv-gnd" style="color:#1e90ff;">GND</div>
+            <div class="pin" id="p-drv-in1" style="color:#ffa502;">IN1 (右正)</div>
+            <div class="pin" id="p-drv-in2" style="color:#ffa502;">IN2 (右反)</div>
+            <div class="pin" id="p-drv-in3" style="color:#ffa502;">IN3 (左正)</div>
+            <div class="pin" id="p-drv-in4" style="color:#ffa502;">IN4 (左反)</div>
+            <hr style="border-color:#444; margin:16px 0;">
+            <div class="pin" id="p-drv-out1" style="color:#2ed573;">OUT1 (右侧)</div>
+            <div class="pin" id="p-drv-out2" style="color:#2ed573;">OUT2 (右侧)</div>
+            <div class="pin" id="p-drv-out3" style="color:#2ed573;">OUT3 (左侧)</div>
+            <div class="pin" id="p-drv-out4" style="color:#2ed573;">OUT4 (左侧)</div>
+        </div>
+
+        <div class="node" id="motorR">
+            <div class="node-title">右侧 N20 电机</div>
+            <div class="pin" id="p-mr-a">电机接线端 A</div>
+            <div class="pin" id="p-mr-b">电机接线端 B</div>
+        </div>
+
+        <div class="node" id="motorL">
+            <div class="node-title">左侧 N20 电机</div>
+            <div class="pin" id="p-ml-a">电机接线端 A</div>
+            <div class="pin" id="p-ml-b">电机接线端 B</div>
+        </div>
+    </div>
+
+    <script>
+        // 核心追踪算法：获取两个 DOM 元素的中心点，并绘制平滑的 S 型贝塞尔曲线
+        function connectPins(pin1Id, pin2Id, pathId) {
+            const el1 = document.getElementById(pin1Id);
+            const el2 = document.getElementById(pin2Id);
+            const path = document.getElementById(pathId);
+            const canvas = document.getElementById('canvasBase').getBoundingClientRect();
+            
+            if (!el1 || !el2 || !path) return;
+
+            const rect1 = el1.getBoundingClientRect();
+            const rect2 = el2.getBoundingClientRect();
+            
+            // 计算起点 (左侧元素的右边缘垂直居中)
+            const startX = rect1.right - canvas.left;
+            const startY = rect1.top + (rect1.height / 2) - canvas.top;
+            
+            // 计算终点 (右侧元素的左边缘垂直居中)
+            const endX = rect2.left - canvas.left;
+            const endY = rect2.top + (rect2.height / 2) - canvas.top;
+            
+            // 贝塞尔曲线控制点：让线条从引脚水平伸出一段距离后再弯曲
+            const controlOffset = (endX - startX) * 0.4; 
+            const d = `M ${startX} ${startY} C ${startX + controlOffset} ${startY}, ${endX - controlOffset} ${endY}, ${endX} ${endY}`;
+            
+            path.setAttribute('d', d);
+        }
+
+        function drawAllWires() {
+            // ESP32 -> 驱动板
+            connectPins('p-xiao-5v', 'p-drv-vm', 'w-5v');
+            connectPins('p-xiao-3v', 'p-drv-vcc', 'w-3v');
+            connectPins('p-xiao-gnd', 'p-drv-gnd', 'w-gnd');
+            connectPins('p-xiao-d0', 'p-drv-in1', 'w-d0');
+            connectPins('p-xiao-d1', 'p-drv-in2', 'w-d1');
+            connectPins('p-xiao-d2', 'p-drv-in3', 'w-d2');
+            connectPins('p-xiao-d3', 'p-drv-in4', 'w-d3');
+            
+            // 驱动板 -> 电机
+            connectPins('p-drv-out1', 'p-mr-a', 'w-out1');
+            connectPins('p-drv-out2', 'p-mr-b', 'w-out2');
+            connectPins('p-drv-out3', 'p-ml-a', 'w-out3');
+            connectPins('p-drv-out4', 'p-ml-b', 'w-out4');
+        }
+
+        // 延迟执行：等待字体和 DOM 彻底渲染完毕后再算坐标
+        window.onload = function() {
+            setTimeout(drawAllWires, 300); // 延迟 300 毫秒
+        };
+        
+        // 窗口尺寸变化时实时重绘
+        window.onresize = drawAllWires;
+
+        // 按钮高亮逻辑
+        function setMode(mode) {
+            drawAllWires(); // 切换模式前强行刷新一次坐标
+            const wires = document.querySelectorAll('.wire');
+            wires.forEach(wire => {
+                wire.classList.remove('anim-flow', 'hidden');
+                
+                if (mode === 'power') {
+                    if (wire.classList.contains('power') || wire.classList.contains('ground')) {
+                        wire.classList.add('anim-flow');
+                    } else {
+                        wire.classList.add('hidden');
+                    }
+                } else if (mode === 'signal') {
+                    if (wire.classList.contains('signal') || wire.classList.contains('motor')) {
+                        wire.classList.add('anim-flow');
+                    } else {
+                        wire.classList.add('hidden');
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

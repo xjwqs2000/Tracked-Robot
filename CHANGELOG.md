@@ -202,6 +202,56 @@
 ### Why
 - 作为项目总览与 PCB/固件开发的终极参考。
 
+## 2026-07-09 — 框图改用手绘硬件接线原图
+
+### Modified Files
+- `DOC/zhijia.md` (修改)
+- `DOC/images/hardware-block-diagram.png` (替换)
+- `DOC/images/hardware-block-diagram-zh.png` (替换)
+- `DOC/images/reference/hardware-wiring-actual.png` (更新)
+
+### What Changed
+- 用用户提供的 **硬件接线** 手绘图替代原 AI 生成的电机控制框图。
+- `zhijia.md` §2.2 改为单张原图 + 要点表 + 文字摘要；移除中/英/泰三语生成图引用。
+
+### Why
+- 手绘原图与实物接线完全一致，避免生成图细节偏差。
+
+## 2026-07-09 — 更正 EEP 接 3V3（非 5V）
+
+### Modified Files
+- `DOC/zhijia.md` (修改)
+- `DOC/images/hardware-block-diagram.png` (更新)
+- `DOC/images/hardware-block-diagram-zh.png` (更新)
+- `DOC/images/hardware-block-diagram-en.png` (更新)
+- `DOC/images/hardware-block-diagram-th.png` (更新)
+- `CHANGELOG.md` (修改)
+
+### What Changed
+- DRV8833 **EEP** 接线更正为接 XIAO **3V3**；**VCC** 仍接 **5V**（或电池 BAT+）。
+- 重绘三语框图：紫色线 3V3→EEP，红色线 5V→VCC，两者分开。
+
+### Why
+- EEP 为逻辑使能脚，应接 3.3 V 保持唤醒；与电机动力 VCC（5V/BAT+）不可混接。
+
+## 2026-07-09 — 按实物接线图重绘电机控制框图（仅文档/图片）
+
+### Modified Files
+- `DOC/zhijia.md` (修改)
+- `DOC/images/hardware-block-diagram.png` (更新)
+- `DOC/images/hardware-block-diagram-zh.png` (更新)
+- `DOC/images/hardware-block-diagram-en.png` (更新)
+- `DOC/images/hardware-block-diagram-th.png` (更新)
+- `DOC/images/reference/hardware-wiring-actual.png` (新增)
+
+### What Changed
+- 框图与实物一致：D3→IN1、D2→IN2、D1→IN3、D0→IN4；5V→VCC、**3V3→EEP**；电池经开关接 BAT+；BAT+ 虚线可接 VCC。
+- 文档 §2 描述实物接线；§3 固件引脚表保持 `config.h` 不变（D0~D3 = MOTOR_A/B）。
+- **未修改** `include/config.h`、`src/motor.cpp` 等固件代码。
+
+### Why
+- 原框图引脚映射与实物不符；用户要求只更正图示与文档，不改动已验证的固件。
+
 ## 2026-07-08 — 蓝图 V2.1：框架/语言与功能点总览
 
 ### Modified Files
